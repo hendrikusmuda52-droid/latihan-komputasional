@@ -38,21 +38,22 @@ SELECT
 FROM "Teacher"
 WHERE username = 'admin';
 -- Expected: 1 row. password_length harusnya 64 (SHA256 hex).
--- Jika 0 rows → akun admin belum ada, perlu INSERT (lihat BAGIAN B di bawah).
+-- Jika 0 rows → akun admin belum ada, jalankan BAGIAN B di bawah.
 
 -- ════════════════════════════════════════════════════════════════════════
 -- BAGIAN A: RESET PASSWORD (jika akun admin sudah ada)
 -- ════════════════════════════════════════════════════════════════════════
-
 -- SHA256 hash dari "guru123" = ae81343369944399b70de862dbe75536faa8e44c50ad0a312e380303173f4756
 -- Password disimpan sebagai SHA256 hex (64 karakter) — sesuai dengan
 -- crypto.createHash('sha256').update(password).digest('hex') di teacher/login API
+--
+-- CATATAN: Tabel Teacher TIDAK punya kolom updatedAt (hanya createdAt),
+-- jadi kita HANYA update password dan isActive.
 
 UPDATE "Teacher"
 SET
   password = 'ae81343369944399b70de862dbe75536faa8e44c50ad0a312e380303173f4756',
-  "isActive" = true,
-  "updatedAt" = NOW()
+  "isActive" = true
 WHERE username = 'admin';
 
 -- ─── Cek data admin SESUDAH reset ───
@@ -70,13 +71,12 @@ WHERE username = 'admin';
 
 
 -- ════════════════════════════════════════════════════════════════════════
--- BAGIAN B: INSERT ADMIN JIKA BELUM ADA (jalankan HANYA jika BAGIAN A
--- tidak mengupdate row apapun, artinya akun admin belum ada di DB)
+-- BAGIAN B: INSERT ADMIN JIKA BELUM ADA
+-- Jalankan HANYA jika BAGIAN A di atas tidak mengupdate row apapun
+-- (artinya akun admin belum ada di DB). Hapus comment (-- ) di bawah.
 -- ════════════════════════════════════════════════════════════════════════
 
--- Hapus comment di bawah jika perlu INSERT admin baru:
-
--- INSERT INTO "Teacher" (id, username, password, name, role, subject, "kelasDiampu", "isActive", "createdAt", "updatedAt")
+-- INSERT INTO "Teacher" (id, username, password, name, role, subject, "kelasDiampu", "isActive", "createdAt")
 -- VALUES (
 --   'admin_main',
 --   'admin',
@@ -86,19 +86,18 @@ WHERE username = 'admin';
 --   'Informatika',
 --   '7,8,9',
 --   true,
---   NOW(), NOW()
+--   NOW()
 -- )
 -- ON CONFLICT (username) DO UPDATE SET
 --   password = EXCLUDED.password,
---   "isActive" = true,
---   "updatedAt" = NOW();
+--   "isActive" = true;
 
 
 -- ════════════════════════════════════════════════════════════════════════
 -- VERIFIKASI AKHIR
 -- ════════════════════════════════════════════════════════════════════════
 
--- Cek semua teacher dengan role admin
+-- Cek semua teacher dengan role admin atau username = admin
 SELECT
   username,
   name,
