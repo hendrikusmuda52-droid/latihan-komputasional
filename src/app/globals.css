@@ -137,12 +137,18 @@
    - td[data-label]: di mobile, label header ditampilkan via ::before
    ════════════════════════════════════════════════════════════════════════ */
 
-/* Desktop (default): tabel normal, horizontal scroll untuk yang lebar */
+/* Desktop (default): tabel normal dengan sticky header + vertical scroll
+   untuk tabel panjang (mis. kisi-kisi 40 baris).
+   max-height + overflow-y membuat wrapper jadi scroll container,
+   sehingga position:sticky di <th> bekerja. */
 .material-table-wrapper {
   overflow-x: auto;
+  overflow-y: auto;
+  max-height: 70vh;
   -webkit-overflow-scrolling: touch;
   border-radius: 0.5rem;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  position: relative;
 }
 
 .material-table {
@@ -155,13 +161,14 @@
 }
 
 .material-table th {
-  background: transparent !important;
+  background: #059669 !important;
   color: white !important;
   border-color: rgba(255, 255, 255, 0.2) !important;
   white-space: nowrap;
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 2;
+  box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.1);
 }
 
 .material-table tbody tr:nth-child(even) {
@@ -181,6 +188,8 @@
 @media (max-width: 640px) {
   .material-table-wrapper {
     overflow-x: visible;
+    overflow-y: visible;
+    max-height: none;
     box-shadow: none;
   }
 
