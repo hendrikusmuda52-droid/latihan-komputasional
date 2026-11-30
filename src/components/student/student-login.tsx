@@ -80,6 +80,23 @@ export function StudentLogin({ onLogin }: { onLogin: (s: StudentInfo) => void })
       toast.error('Username dan password wajib diisi')
       return
     }
+
+    // ── UX FIX: Cek kalau user ketik "admin" atau varian → hint ke login guru ──
+    // Banyak user salah halaman: buka Login Siswa, tapi ketik akun guru (admin).
+    // Beri hint jelas supaya tidak bingung.
+    const lowerInput = nisn.trim().toLowerCase()
+    if (lowerInput === 'admin' || lowerInput === 'administrator' || lowerInput.startsWith('admin ')) {
+      toast.error(
+        'Anda memasukkan username admin. Akun admin/guru login di halaman lain.',
+        { duration: 6000 }
+      )
+      // Auto-redirect ke login guru setelah 2 detik
+      setTimeout(() => {
+        window.location.href = '/?view=teacher'
+      }, 2000)
+      return
+    }
+
     setLoading(true)
     try {
       const res = await fetch('/api/student/auth', {
@@ -100,7 +117,16 @@ export function StudentLogin({ onLogin }: { onLogin: (s: StudentInfo) => void })
       toast.success(`Selamat datang, ${data.student.namaLengkap}!`)
       onLogin(data.student)
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'Gagal login')
+      const errMsg = err instanceof Error ? err.message : 'Gagal login'
+      // ── UX FIX: Kalau error "tidak terdaftar", kasih hint ke login guru ──
+      if (errMsg.toLowerCase().includes('tidak terdaftar')) {
+        toast.error(
+          `${errMsg}\n\n💡 Ingin login sebagai guru? Klik "Login sebagai Guru" di bawah.`,
+          { duration: 8000 }
+        )
+      } else {
+        toast.error(errMsg)
+      }
     } finally {
       setLoading(false)
     }
@@ -184,10 +210,10 @@ export function StudentLogin({ onLogin }: { onLogin: (s: StudentInfo) => void })
 
               <a
                 href="/?view=teacher"
-                className="block text-center text-sm text-slate-500 hover:text-slate-700 mt-2"
+                className="block text-center bg-slate-100 hover:bg-slate-200 border border-slate-300 rounded-lg py-2.5 px-4 text-sm text-slate-700 hover:text-slate-900 mt-2 transition-colors font-medium"
               >
                 <School className="w-4 h-4 inline mr-1" />
-                Login sebagai Guru
+                Login sebagai Guru / Admin
               </a>
             </form>
           </CardContent>
