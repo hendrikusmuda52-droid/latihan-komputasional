@@ -12,7 +12,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
-import { Lock, User, ArrowLeft, KeyRound, BookOpen } from 'lucide-react'
+import { Lock, User, ArrowLeft, BookOpen } from 'lucide-react'
 import { toast } from 'sonner'
 
 interface Teacher {
@@ -122,16 +122,6 @@ export function TeacherLogin({ onLogin }: { onLogin: (t: Teacher) => void }) {
               >
                 {loading ? 'Memproses...' : 'Masuk'}
               </Button>
-
-              <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-xs text-amber-800 flex items-start gap-2">
-                <KeyRound className="w-4 h-4 flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-semibold mb-0.5">Akun Admin:</p>
-                  <p>Username: <code className="bg-amber-100 px-1 rounded">admin</code></p>
-                  <p>Password: <code className="bg-amber-100 px-1 rounded">guru123</code></p>
-                  <p className="text-xs mt-1 text-amber-700">Admin bisa tambah guru mapel lain</p>
-                </div>
-              </div>
 
               <a
                 href="/"
