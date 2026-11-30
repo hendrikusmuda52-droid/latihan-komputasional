@@ -14,12 +14,37 @@ export async function POST(req: NextRequest) {
     const isHttps = req.nextUrl.protocol === 'https:' || req.headers.get('x-forwarded-proto') === 'https'
 
     // ═════════════════════════════════════════════════════════════════
-    // EMERGENCY BYPASS: Static admin credentials — skips DB query entirely
-    // Works even if DATABASE_URL is broken / .env reset / DB offline
-    // Token uses createTeacherToken() so all downstream APIs work
+    // EMERGENCY BYPASS: Static admin credentials
+    // ─────────────────────────────────────────────────────────────────
+    // STRATEGI:
+    // 1. Cek username/password = admin/guru123
+    // 2. Coba query DB untuk dapat real admin record (kalau ada, pakai ID real)
+    //    supaya downstream APIs (profile update, dll) bisa kerja normal
+    // 3. Kalau DB error atau admin belum ada di DB, fallback ke bypass session
+    //    dengan teacherId='bypass-admin-id' (emergency mode)
     // ═════════════════════════════════════════════════════════════════
     if (username === 'admin' && password === 'guru123') {
-      const bypassSession = {
+      // ── Coba query DB untuk admin real ──
+      let realAdmin: { id: string; username: string; name: string; role: string; subject: string; kelasDiampu: string } | null = null
+      try {
+        const dbAdmin = await db.teacher.findUnique({ where: { username: 'admin' } })
+        if (dbAdmin) {
+          realAdmin = {
+            id: dbAdmin.id,
+            username: dbAdmin.username,
+            name: dbAdmin.name,
+            role: (dbAdmin as Record<string, unknown>).role as string || 'admin',
+            subject: (dbAdmin as Record<string, unknown>).subject as string || 'Informatika',
+            kelasDiampu: (dbAdmin as Record<string, unknown>).kelasDiampu as string || '7,8,9',
+          }
+        }
+      } catch (dbErr) {
+        // DB error — fallback ke bypass
+        console.error('[teacher/login bypass] DB query failed, using bypass:', dbErr)
+      }
+
+      // ── Pilih session: real admin kalau ada, bypass kalau tidak ──
+      const bypassSession = realAdmin ?? {
         teacherId: 'bypass-admin-id',
         username: 'admin',
         name: 'Administrator (Bypass)',
@@ -38,7 +63,7 @@ export async function POST(req: NextRequest) {
       res.cookies.set('teacher_token', token, {
         httpOnly: true,
         sameSite: 'lax',
-        secure: isHttps,     // ── FIX: secure flag on Vercel HTTPS
+        secure: isHttps,
         maxAge: 60 * 60 * 8,
         path: '/',
       })

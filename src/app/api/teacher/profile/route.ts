@@ -13,7 +13,28 @@ export async function PUT(req: NextRequest) {
     const body = await req.json()
     const { currentPassword, newUsername, newPassword, newName } = body
 
-    const dbTeacher = await db.teacher.findUnique({ where: { id: teacher.teacherId } })
+    // ── FIX: Handle bypass-admin-id (emergency login) ──
+    // Saat login via emergency bypass (DB error / admin belum ada di DB),
+    // teacherId = 'bypass-admin-id' (string literal, bukan ID real di DB).
+    // Query by ID akan return null → "Akun tidak ditemukan".
+    // Solusi: kalau teacherId === 'bypass-admin-id', query by username='admin'.
+    let dbTeacher
+    try {
+      if (teacher.teacherId === 'bypass-admin-id') {
+        // Bypass mode — cari admin by username
+        dbTeacher = await db.teacher.findUnique({ where: { username: 'admin' } })
+      } else {
+        // Normal mode — cari by ID
+        dbTeacher = await db.teacher.findUnique({ where: { id: teacher.teacherId } })
+      }
+    } catch (dbErr) {
+      console.error('[profile] DB query failed:', dbErr)
+      return NextResponse.json(
+        { error: 'Database sedang sibuk. Coba lagi dalam beberapa detik.' },
+        { status: 503 }
+      )
+    }
+
     if (!dbTeacher) {
       return NextResponse.json({ error: 'Akun tidak ditemukan' }, { status: 404 })
     }
