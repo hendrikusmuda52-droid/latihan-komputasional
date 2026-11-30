@@ -120,3 +120,170 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* ════════════════════════════════════════════════════════════════════════
+   RESPONSIVE TABLE STYLES untuk MaterialMarkdownRenderer
+   ────────────────────────────────────────────────────────────────────────
+   Tabel di materi siswa (kelas 7, 8, 9) akan otomatis berubah jadi
+   "stacked card layout" di mobile (≤640px). Setiap row jadi card, setiap
+   cell ditampilkan dengan label header di kiri, value di kanan.
+
+   Di desktop (>640px), tabel tampil normal dengan horizontal scroll
+   untuk tabel yang lebar (mis. kisi-kisi 6 kolom).
+
+   Implementation:
+   - material-table-wrapper: container dengan horizontal scroll fallback
+   - material-table: tabel utama
+   - td[data-label]: di mobile, label header ditampilkan via ::before
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* Desktop (default): tabel normal, horizontal scroll untuk yang lebar */
+.material-table-wrapper {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 0.5rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.material-table {
+  min-width: 100%;
+}
+
+.material-table thead {
+  background: linear-gradient(to right, #059669, #0d9488);
+  color: white;
+}
+
+.material-table th {
+  background: transparent !important;
+  color: white !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
+  white-space: nowrap;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+
+.material-table tbody tr:nth-child(even) {
+  background-color: rgb(248 250 252 / 0.5);
+}
+
+.material-table tbody tr:hover {
+  background-color: rgb(236 253 245 / 0.5);
+}
+
+.material-table td {
+  word-break: break-word;
+  overflow-wrap: break-word;
+}
+
+/* Mobile (≤640px): tabel jadi stacked card layout */
+@media (max-width: 640px) {
+  .material-table-wrapper {
+    overflow-x: visible;
+    box-shadow: none;
+  }
+
+  .material-table {
+    display: block;
+    width: 100% !important;
+  }
+
+  /* Sembunyikan header asli — label akan tampil via data-label di tiap cell */
+  .material-table thead {
+    display: none;
+  }
+
+  /* tbody tetap block container */
+  .material-table tbody,
+  .material-table tr,
+  .material-table td {
+    display: block;
+    width: 100%;
+  }
+
+  /* Setiap row jadi card */
+  .material-table tbody tr {
+    background: white !important;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 0.5rem;
+    margin-bottom: 0.75rem;
+    padding: 0;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+  }
+
+  /* Header row (kalau ada th di tbody) — tidak umum tapi jaga-jaga */
+  .material-table tbody tr:first-child th {
+    background: linear-gradient(to right, #059669, #0d9488) !important;
+    color: white !important;
+  }
+
+  /* Setiap cell jadi baris dengan label di kiri, value di kanan */
+  .material-table tbody td {
+    border: none !important;
+    border-bottom: 1px solid #f1f5f9 !important;
+    border-radius: 0 !important;
+    padding: 0.625rem 0.875rem !important;
+    text-align: right !important;
+    display: flex !important;
+    justify-content: space-between !important;
+    align-items: flex-start !important;
+    gap: 0.75rem;
+    min-height: 2.5rem;
+  }
+
+  .material-table tbody td:last-child {
+    border-bottom: none !important;
+  }
+
+  /* Label header tampil di kiri via ::before pseudo-element */
+  .material-table tbody td[data-label]::before {
+    content: attr(data-label);
+    font-weight: 600;
+    color: #475569;
+    text-align: left;
+    flex-shrink: 0;
+    max-width: 40%;
+    min-width: 30%;
+    font-size: 0.75rem;
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+    padding-top: 0.05rem;
+  }
+
+  /* Value di kanan, ambil sisa ruang */
+  .material-table tbody td[data-label] > * {
+    text-align: right;
+    flex: 1;
+    min-width: 0;
+  }
+
+  /* Cell pertama (biasanya No. atau nama) — beri highlight sebagai title card */
+  .material-table tbody td:first-child {
+    background: rgb(248 250 252);
+    font-weight: 600;
+    border-bottom: 2px solid #e2e8f0 !important;
+  }
+
+  /* Untuk cell tanpa data-label (fallback), tetap tampil normal */
+  .material-table tbody td:not([data-label]) {
+    text-align: left !important;
+    display: block !important;
+  }
+}
+
+/* Print-friendly: tabel normal di print */
+@media print {
+  .material-table-wrapper {
+    overflow: visible;
+  }
+  .material-table {
+    font-size: 10pt;
+  }
+  .material-table th {
+    background: #059669 !important;
+    color: white !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

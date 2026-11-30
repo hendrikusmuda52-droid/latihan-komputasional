@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode, type ReactElement, cloneElement, isValidElement } from 'react'
 import ReactMarkdown from 'react-markdown'
 import { motion } from 'framer-motion'
 import {
@@ -307,6 +307,53 @@ export function MaterialMarkdownRenderer({ content }: { content: string }) {
   )
 }
 
+// ── Helper: Inject data-label ke setiap <td> berdasarkan header tabel ──
+// Dipakai untuk responsive table (di mobile, label header tampil di atas tiap cell)
+function injectDataLabels(node: ReactNode, headers: string[]): ReactNode {
+  if (!node) return node
+
+  if (Array.isArray(node)) {
+    let tdCounter = 0
+    return node.map((child) => {
+      if (isValidElement(child)) {
+        const childType = (child as ReactElement).type
+        const childProps = (child as ReactElement).props as { children?: ReactNode; [key: string]: unknown }
+
+        // Jika ini <td>, inject data-label
+        if (childType === 'td') {
+          const label = headers[tdCounter % headers.length] || ''
+          tdCounter++
+          return cloneElement(child as ReactElement, { 'data-label': label } as { 'data-label': string })
+        }
+
+        // Jika ini <tr>, reset tdCounter dan recursively process children
+        if (childType === 'tr') {
+          tdCounter = 0
+          const newChildren = injectDataLabels(childProps.children, headers)
+          return cloneElement(child as ReactElement, {}, newChildren)
+        }
+
+        // Untuk thead, tbody, dll — recursively process
+        if (childProps && childProps.children) {
+          const newChildren = injectDataLabels(childProps.children, headers)
+          return cloneElement(child as ReactElement, {}, newChildren)
+        }
+      }
+      return child
+    })
+  }
+
+  if (isValidElement(node)) {
+    const nodeProps = (node as ReactElement).props as { children?: ReactNode }
+    if (nodeProps && nodeProps.children) {
+      const newChildren = injectDataLabels(nodeProps.children, headers)
+      return cloneElement(node as ReactElement, {}, newChildren)
+    }
+  }
+
+  return node
+}
+
 // ── MarkdownBody: renders markdown with custom components for callouts, arrows, highlights ──
 function MarkdownBody({ content }: { content: string }) {
   return (
@@ -366,20 +413,83 @@ function MarkdownBody({ content }: { content: string }) {
             {children}
           </blockquote>
         ),
-        // Tables — responsive
-        table: ({ children }) => (
-          <div className="overflow-x-auto my-3">
-            <table className="w-full text-sm border-collapse">{children}</table>
-          </div>
+        // ── Tables — RESPONSIVE (card layout on mobile, normal table on desktop) ──
+        // Di mobile (≤640px): tabel otomatis berubah jadi stacked card layout.
+        // Setiap row jadi card, setiap cell ditampilkan dengan label header di atas.
+        // Di desktop (>640px): tabel normal dengan horizontal scroll untuk tabel lebar.
+        table: ({ children }) => {
+          // Extract header labels for responsive data-label attribute
+          const headers: string[] = []
+          // children adalah array of <thead> dan <tbody>
+          const childArray = Array.isArray(children) ? children : [children]
+          for (const child of childArray) {
+            if (isValidElement(child)) {
+              const childProps = (child as ReactElement).props as { children?: ReactNode }
+              // Cari <thead>
+              if (childProps && childProps.children) {
+                const theadChildren = Array.isArray(childProps.children) ? childProps.children : [childProps.children]
+                for (const theadChild of theadChildren) {
+                  if (isValidElement(theadChild)) {
+                    const trProps = (theadChild as ReactElement).props as { children?: ReactNode }
+                    if (trProps && trProps.children) {
+                      const thArray = Array.isArray(trProps.children) ? trProps.children : [trProps.children]
+                      for (const th of thArray) {
+                        if (isValidElement(th)) {
+                          const thText = extractText((th as ReactElement).props.children as ReactNode)
+                          if (thText) headers.push(thText.trim())
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+
+          // Inject data-label ke setiap <td> berdasarkan header
+          const processedChildren = headers.length > 0 ? injectDataLabels(children, headers) : children
+
+          return (
+            <div className="material-table-wrapper my-4 -mx-1 sm:mx-0">
+              <table
+                className="material-table w-full text-xs sm:text-sm border-collapse bg-white rounded-lg overflow-hidden"
+                data-header-count={headers.length}
+              >
+                {processedChildren}
+              </table>
+            </div>
+          )
+        },
+        thead: ({ children }) => (
+          <thead className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white sticky top-0">
+            {children}
+          </thead>
         ),
         th: ({ children }) => (
-          <th className="border border-slate-300 bg-slate-100 px-3 py-1.5 text-left font-semibold">
+          <th className="border border-emerald-700/30 px-2 sm:px-3 py-2 text-left font-semibold text-xs sm:text-sm whitespace-nowrap">
             {children}
           </th>
         ),
-        td: ({ children }) => (
-          <td className="border border-slate-300 px-3 py-1.5">{children}</td>
-        ),
+        // tr — di mobile jadi card, di desktop jadi row biasa
+        tr: ({ children, ...props }) => {
+          return (
+            <tr className="material-row border-b border-slate-200 even:bg-slate-50/50 hover:bg-emerald-50/30 transition-colors" {...props}>
+              {children}
+            </tr>
+          )
+        },
+        td: ({ children, ...props }) => {
+          // Ambil cellIndex dari props untuk dapat label header yang sesuai
+          // React otomatis set cellIndex? Tidak. Kita pakai approach berbeda.
+          return (
+            <td
+              className="material-cell border border-slate-200 px-2 sm:px-3 py-1.5 sm:py-2 align-top text-xs sm:text-sm"
+              {...props}
+            >
+              {children}
+            </td>
+          )
+        },
         // Links — open in new tab
         a: ({ href, children }) => (
           <a
